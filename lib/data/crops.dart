@@ -1,3 +1,5 @@
+import 'crops_more.dart';
+
 /// Catálogo de cultivos (fase 1).
 ///
 /// Los valores son ORIENTATIVOS para clima templado/atlántico y están
@@ -6,6 +8,7 @@
 class Crop {
   const Crop({
     required this.id,
+    required this.emoji,
     required this.nameEs,
     required this.nameEu,
     required this.family,
@@ -19,20 +22,23 @@ class Crop {
     required this.color,
     required this.howEs,
     required this.howEu,
-    required this.waterEs,
-    required this.waterEu,
+    this.waterEs = '',
+    this.waterEu = '',
   });
 
   final String id;
+
+  /// Icono que se dibuja en el plano.
+  final String emoji;
   final String nameEs;
   final String nameEu;
   final String family;
   final bool tall;
 
-  /// Distancia entre plantas dentro de la línea (cm).
+  /// Distancia recomendada entre plantas dentro de la línea (cm).
   final int plantCm;
 
-  /// Distancia entre líneas (cm).
+  /// Distancia recomendada entre líneas (cm).
   final int rowCm;
 
   /// Cantidad típica para una huerta familiar (se usa para proponer).
@@ -49,16 +55,37 @@ class Crop {
   final int color;
   final String howEs;
   final String howEu;
+
+  /// Texto de riego propio; si está vacío se usa el genérico del nivel.
   final String waterEs;
   final String waterEu;
 
   String name(String lang) => lang == 'eu' ? nameEu : nameEs;
   String how(String lang) => lang == 'eu' ? howEu : howEs;
-  String waterText(String lang) => lang == 'eu' ? waterEu : waterEs;
 
-  /// Superficie que ocupa una planta (m²).
+  String waterText(String lang) {
+    final own = lang == 'eu' ? waterEu : waterEs;
+    if (own.isNotEmpty) return own;
+    return (lang == 'eu' ? _waterGenericEu : _waterGenericEs)[water - 1];
+  }
+
+  /// Superficie que ocupa una planta con el marco recomendado (m²).
   double get areaM2 => plantCm * rowCm / 10000.0;
 }
+
+const List<String> _waterGenericEs = [
+  'Riego bajo: solo cuando la tierra lleve varios días seca.',
+  'Riego medio: 1-2 veces por semana, más en verano.',
+  'Riego alto: abundante y regular, 2-3 veces por semana en verano.',
+];
+const List<String> _waterGenericEu = [
+  'Ur gutxi: lurra egun batzuetan lehor egon denean bakarrik.',
+  'Ur ertaina: astean 1-2 aldiz, udan gehiago.',
+  'Ur asko: ugari eta erregularki, udan astean 2-3 aldiz.',
+];
+
+/// Todos los cultivos del catálogo.
+const List<Crop> kCrops = [...kBaseCrops, ...kMoreCrops];
 
 Crop? cropById(String id) {
   for (final c in kCrops) {
@@ -67,9 +94,10 @@ Crop? cropById(String id) {
   return null;
 }
 
-const List<Crop> kCrops = [
+const List<Crop> kBaseCrops = [
   Crop(
     id: 'tomate',
+    emoji: '🍅',
     nameEs: 'Tomate',
     nameEu: 'Tomatea',
     family: 'Solanáceas',
@@ -92,6 +120,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'pimiento',
+    emoji: '🌶️',
     nameEs: 'Pimiento',
     nameEu: 'Piperra',
     family: 'Solanáceas',
@@ -114,6 +143,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'judia',
+    emoji: '🌱',
     nameEs: 'Judía verde (enana)',
     nameEu: 'Babarrun berdea (txikia)',
     family: 'Leguminosas',
@@ -136,6 +166,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'calabacin',
+    emoji: '🥒',
     nameEs: 'Calabacín',
     nameEu: 'Kalabazina',
     family: 'Cucurbitáceas',
@@ -156,6 +187,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'lechuga',
+    emoji: '🥬',
     nameEs: 'Lechuga',
     nameEu: 'Leka',
     family: 'Compuestas',
@@ -178,6 +210,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'acelga',
+    emoji: '🥬',
     nameEs: 'Acelga',
     nameEu: 'Azelga',
     family: 'Quenopodiáceas',
@@ -198,6 +231,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'zanahoria',
+    emoji: '🥕',
     nameEs: 'Zanahoria',
     nameEu: 'Azenarioa',
     family: 'Umbelíferas',
@@ -219,6 +253,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'puerro',
+    emoji: '🌱',
     nameEs: 'Puerro',
     nameEu: 'Porrua',
     family: 'Amarilidáceas',
@@ -239,6 +274,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'cebolla',
+    emoji: '🧅',
     nameEs: 'Cebolla',
     nameEu: 'Tipula',
     family: 'Amarilidáceas',
@@ -261,6 +297,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'ajo',
+    emoji: '🧄',
     nameEs: 'Ajo',
     nameEu: 'Baratxuria',
     family: 'Amarilidáceas',
@@ -281,6 +318,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'patata',
+    emoji: '🥔',
     nameEs: 'Patata',
     nameEu: 'Patata',
     family: 'Solanáceas',
@@ -301,6 +339,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'haba',
+    emoji: '🌱',
     nameEs: 'Haba',
     nameEu: 'Baba',
     family: 'Leguminosas',
@@ -321,6 +360,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'col',
+    emoji: '🥬',
     nameEs: 'Col / repollo',
     nameEu: 'Aza',
     family: 'Crucíferas',
@@ -341,6 +381,7 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'remolacha',
+    emoji: '🟣',
     nameEs: 'Remolacha',
     nameEu: 'Erremolatxa',
     family: 'Quenopodiáceas',
@@ -361,8 +402,9 @@ const List<Crop> kCrops = [
   ),
   Crop(
     id: 'rabano',
+    emoji: '🌱',
     nameEs: 'Rábano',
-    nameEu: 'Arbia',
+    nameEu: 'Errefautxoa',
     family: 'Crucíferas',
     tall: false,
     plantCm: 5,

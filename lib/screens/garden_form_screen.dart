@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/locations.dart';
+import '../data/zones.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
@@ -27,6 +28,8 @@ class _GardenFormScreenState extends State<GardenFormScreen> {
   String _country = kCountries.first;
   String? _province; // solo España
   String? _town; // solo España: pueblo de la lista o _otherKey
+  String _zone = 'litoral';
+  bool _zoneTouched = false; // si la persona la cambia, no la pisamos
 
   @override
   void initState() {
@@ -34,6 +37,8 @@ class _GardenFormScreenState extends State<GardenFormScreen> {
     final g = widget.garden;
     if (g != null) {
       _name.text = g.name;
+      _zone = g.zone;
+      _zoneTouched = true;
       _country = kCountries.contains(g.country) ? g.country : kCountries.first;
       if (_country == 'España' && kSpainProvinces.containsKey(g.province)) {
         _province = g.province;
@@ -82,7 +87,8 @@ class _GardenFormScreenState extends State<GardenFormScreen> {
         ..name = _name.text.trim()
         ..country = _country
         ..province = province
-        ..town = town;
+        ..town = town
+        ..zone = _zone;
     } else {
       g = Garden(
         id: AppState.newId(),
@@ -90,6 +96,7 @@ class _GardenFormScreenState extends State<GardenFormScreen> {
         country: _country,
         province: province,
         town: town,
+        zone: _zone,
       );
     }
     await state.saveGarden(g);
@@ -166,6 +173,9 @@ class _GardenFormScreenState extends State<GardenFormScreen> {
                   onChanged: (v) => setState(() {
                     _province = v;
                     _town = null;
+                    if (v != null && !_zoneTouched) {
+                      _zone = Zones.suggestForProvince(v);
+                    }
                   }),
                 ),
                 const SizedBox(height: 16),
@@ -220,7 +230,29 @@ class _GardenFormScreenState extends State<GardenFormScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: _zone,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: S.t('zone'),
+                  helperText: S.t('zone_hint'),
+                  helperMaxLines: 2,
+                  border: const OutlineInputBorder(),
+                ),
+                items: [
+                  for (final z in kZones)
+                    DropdownMenuItem(value: z.id, child: Text(z.name(S.lang))),
+                ],
+                onChanged: (v) => setState(() {
+                  _zone = v ?? _zone;
+                  _zoneTouched = true;
+                }),
+              ),
+              const SizedBox(height: 4),
+              Text(zoneById(_zone).desc(S.lang),
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 24),
               FilledButton(onPressed: _save, child: Text(S.t('save'))),
             ],
           ),

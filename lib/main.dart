@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'l10n/strings.dart';
 import 'screens/home_screen.dart';
@@ -21,6 +22,9 @@ class BaratzaApp extends StatelessWidget {
     return MaterialApp(
       title: 'Baratza',
       debugShowCheckedModeBanner: false,
+      locale: Locale(state.lang),
+      supportedLocales: const [Locale('es'), Locale('eu')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D32)),

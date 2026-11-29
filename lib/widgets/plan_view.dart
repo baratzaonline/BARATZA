@@ -5,16 +5,21 @@ import '../engine/layout_engine.dart';
 import '../l10n/strings.dart';
 
 /// Dibujo esquemático de la huerta vista desde arriba (norte arriba).
+/// Cada planta se dibuja con el icono (emoji) de su cultivo.
 class PlanView extends StatelessWidget {
   const PlanView({
     super.key,
     required this.dims,
     required this.result,
+    this.spacing = const {},
     this.onCropTap,
   });
 
   final GardenDims dims;
   final PlanResult result;
+
+  /// Marcos de plantación elegidos (si no, se usa el recomendado).
+  final Map<String, List<int>> spacing;
   final void Function(String cropId)? onCropTap;
 
   @override
@@ -32,12 +37,13 @@ class PlanView extends StatelessWidget {
         final scale = c.maxWidth / dims.lengthM;
         return GestureDetector(
           onTapUp: (d) {
-            final id = _cropAt(d.localPosition.dx / scale, d.localPosition.dy / scale);
+            final id =
+                _cropAt(d.localPosition.dx / scale, d.localPosition.dy / scale);
             if (id != null) onCropTap?.call(id);
           },
           child: CustomPaint(
             size: Size(c.maxWidth, c.maxHeight),
-            painter: _PlanPainter(dims, result, S.lang),
+            painter: _PlanPainter(dims, result, spacing, S.lang),
           ),
         );
       }),
@@ -61,10 +67,11 @@ class PlanView extends StatelessWidget {
 }
 
 class _PlanPainter extends CustomPainter {
-  _PlanPainter(this.dims, this.result, this.lang);
+  _PlanPainter(this.dims, this.result, this.spacing, this.lang);
 
   final GardenDims dims;
   final PlanResult result;
+  final Map<String, List<int>> spacing;
   final String lang;
 
   @override
@@ -91,49 +98,97 @@ class _PlanPainter extends CustomPainter {
       canvas.drawRect(r, border);
     }
 
+    // Un TextPainter por tamaño de icono y cultivo, reutilizado para todas
+    // las plantas (así dibujar cientos de plantas es barato).
+    final iconCache = <String, TextPainter>{};
+
     for (final s in result.segments) {
       final crop = cropById(s.cropId);
       if (crop == null) continue;
+      final sp = Spacing.of(crop, spacing);
       final top = s.bed * step * scale;
       final rect = Rect.fromLTWH(
           s.startM * scale, top, s.lengthM * scale, bedW * scale);
       final base = Color(crop.color);
-      canvas.drawRect(rect.deflate(0.5), Paint()..color = base.withAlpha(215));
+      canvas.drawRect(rect.deflate(0.5), Paint()..color = base.withAlpha(120));
 
-      // Plantas como puntos en una cuadrícula.
-      final int rows = ((bedW * 100) / crop.rowCm).floor().clamp(1, 12).toInt();
+      // Plantas en una cuadrícula.
+      final int rows = ((bedW * 100) / sp.rowCm).floor().clamp(1, 12).toInt();
       final int cols = (s.plants / rows).ceil().clamp(1, 400).toInt();
-      final dotR = (crop.plantCm * scale / 100 / 2).clamp(0.8, 6.0).toDouble();
-      final dot = Paint()..color = Colors.white.withAlpha(150);
-      if (dotR >= 1.2 && cols * rows <= 2500) {
+      final cellW = rect.width / cols;
+      final cellH = rect.height / rows;
+      final iconSize = (cellW < cellH ? cellW : cellH) * 0.9;
+
+      if (iconSize >= 9) {
+        final fs = iconSize > 30 ? 30.0 : iconSize;
+        final key = '${crop.id}@${fs.toStringAsFixed(1)}';
+        final tp = iconCache.putIfAbsent(
+          key,
+          () => TextPainter(
+            text: TextSpan(text: crop.emoji, style: TextStyle(fontSize: fs)),
+            textDirection: TextDirection.ltr,
+          )..layout(),
+        );
         var n = 0;
         for (var c = 0; c < cols && n < s.plants; c++) {
           for (var r = 0; r < rows && n < s.plants; r++, n++) {
-            final cx = rect.left + (c + 0.5) * rect.width / cols;
-            final cy = rect.top + (r + 0.5) * rect.height / rows;
-            canvas.drawCircle(Offset(cx, cy), dotR * 0.6, dot);
+            final cx = rect.left + (c + 0.5) * cellW;
+            final cy = rect.top + (r + 0.5) * cellH;
+            tp.paint(canvas, Offset(cx - tp.width / 2, cy - tp.height / 2));
+          }
+        }
+      } else {
+        // Demasiado pequeño para un icono: puntos de color.
+        final dot = Paint()..color = base;
+        final dotR = (iconSize / 2).clamp(0.8, 4.0).toDouble();
+        var n = 0;
+        for (var c = 0; c < cols && n < s.plants; c++) {
+          for (var r = 0; r < rows && n < s.plants; r++, n++) {
+            final cx = rect.left + (c + 0.5) * cellW;
+            final cy = rect.top + (r + 0.5) * cellH;
+            canvas.drawCircle(Offset(cx, cy), dotR, dot);
           }
         }
       }
 
       // Etiqueta si cabe.
-      final tp = TextPainter(
+      final label = TextPainter(
         text: TextSpan(
           text: crop.name(lang),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            shadows: [Shadow(blurRadius: 2, color: Colors.black87)],
+            shadows: [Shadow(blurRadius: 3, color: Colors.black)],
           ),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
       )..layout();
-      if (tp.width + 6 < rect.width && tp.height + 2 < rect.height) {
-        tp.paint(canvas,
-            Offset(rect.left + 4, rect.center.dy - tp.height / 2));
+      if (iconSize < 18 &&
+          label.width + 6 < rect.width &&
+          label.height + 2 < rect.height) {
+        label.paint(canvas, Offset(rect.left + 4, rect.top + 2));
       }
+    }
+
+    // Número de fila (1 = norte) abajo a la izquierda de cada cama.
+    for (var b = 0; b < dims.beds; b++) {
+      final n = TextPainter(
+        text: TextSpan(
+          text: '${b + 1}',
+          style: const TextStyle(
+              color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final bottom = b * step * scale + bedW * scale;
+      final box = Rect.fromLTWH(2, bottom - n.height - 4, n.width + 6, n.height + 2);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(3)),
+        Paint()..color = Colors.black54,
+      );
+      n.paint(canvas, Offset(5, bottom - n.height - 3));
     }
 
     // Norte.
@@ -155,5 +210,8 @@ class _PlanPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PlanPainter old) =>
-      old.result != result || old.dims != dims || old.lang != lang;
+      old.result != result ||
+      old.dims != dims ||
+      old.lang != lang ||
+      old.spacing != spacing;
 }

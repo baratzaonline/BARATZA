@@ -1,16 +1,21 @@
-# Baratza – ayuda para la huerta (fase 1)
+# Baratza – ayuda para la huerta (versión 0.4)
 
 Aplicación Flutter para Android. Fase 1 = núcleo local, sin servidor:
 
 - Perfil (nombre y foto opcional) e idioma castellano / euskera.
 - Varias fichas de huerta: nombre y ubicación (país → provincia → pueblo).
-- Plano: largo, ancho, pasillos; elegir cultivos, la app propone cantidades,
-  se pueden modificar, y se dibuja el plano esquemático (norte arriba).
-- Catálogo de 15 cultivos con marco de plantación, riego, meses de siembra y
+- Plano: largo, ancho, pasillos; elegir cultivos (con buscador), la app propone
+  cantidades; la cantidad se cambia con + / − o escribiéndola; el marco de
+  plantación recomendado se puede modificar por cultivo (toca el lápiz); el
+  dibujo esquemático (norte arriba) usa un icono por cultivo.
+- Catálogo de 45 cultivos con marco de plantación, riego, meses de siembra y
   cosecha y cómo plantar. Los datos son orientativos (clima templado/atlántico).
+- Menú inferior: Mis huertas · De temporada (qué sembrar/cosechar cada mes) ·
+  Calendario (versión básica mensual por huerta).
+- Logo (brote) generado con flutter_launcher_icons a partir de assets/icon/.
 
-Todo se guarda en el móvil. Compartir huerta, calendario y avisos llegan en
-las fases 2 y 3.
+Todo se guarda en el móvil. Calendario semana a semana, avisos, compartir
+huerta y zonas climáticas llegan en las fases siguientes.
 
 ## Compilar el APK
 
@@ -33,6 +38,7 @@ compilado ni probado en un móvil**. Dos formas de hacerlo:
 flutter create --platforms=android --project-name baratza --org es.baratza .
 rm -f test/widget_test.dart
 flutter pub get
+dart run flutter_launcher_icons
 flutter test
 flutter run            # con el móvil conectado
 flutter build apk --release
@@ -45,4 +51,7 @@ Para Google Play se usa `flutter build appbundle` (AAB).
 
 - Revisar los textos en euskera (borrador).
 - Listado completo de municipios (ahora: Euskadi y Navarra + capitales).
-- Fase 2: calendario por semanas y avisos. Fase 3: compartir. Fase 4: zonas.
+- Novedades 0.3: cuaderno de huerta (fechas reales de siembra/plantación/cosecha/notas), rotación de cultivos con avisos respecto al año anterior, buenos y malos vecinos (el plano separa malos vecinos en camas distintas y avisa si no es posible), y ajuste de fechas por zona (litoral / interior / mediterráneo).
+- Novedades 0.4: elegir en qué filas va cada cultivo (botón con el icono de filas en cada cultivo del plano) y dejar un hueco libre en cm antes del cultivo; los que no se asignan se colocan solos en el espacio libre. El plano numera las filas (1 = norte).
+- Requiere `flutter_localizations` (ya incluido en pubspec.yaml).
+- Pendiente: calendario por semanas y avisos (notificaciones), compartir huerta por enlace/código (Firebase).

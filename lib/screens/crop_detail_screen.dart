@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../data/companions.dart';
 import '../data/crops.dart';
+import '../data/zones.dart';
+import '../engine/rotation.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
 
-/// Ficha de consejos de un cultivo.
+/// Ficha de consejos de un cultivo. [zone] ajusta las fechas de siembra y
+/// cosecha a la zona climática de la huerta desde la que se abre.
 class CropDetailScreen extends StatelessWidget {
-  const CropDetailScreen({super.key, required this.crop});
+  const CropDetailScreen({super.key, required this.crop, this.zone = 'litoral'});
 
   final Crop crop;
+  final String zone;
 
   @override
   Widget build(BuildContext context) {
@@ -17,10 +22,22 @@ class CropDetailScreen extends StatelessWidget {
     final lang = state.lang;
     final color = Color(crop.color);
     final theme = Theme.of(context);
+    final z = zoneById(zone);
+
+    List<Crop> named(Set<String> ids) {
+      final list = <Crop>[
+        for (final id in ids)
+          if (cropById(id) != null) cropById(id)!,
+      ]..sort((a, b) => a.name(lang).compareTo(b.name(lang)));
+      return list;
+    }
+
+    final friends = named(Companions.friends(crop.id));
+    final foes = named(Companions.foes(crop.id));
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(crop.name(lang)),
+        title: Text('${crop.emoji}  ${crop.name(lang)}'),
         backgroundColor: color.withAlpha(60),
       ),
       body: ListView(
@@ -61,20 +78,61 @@ class CropDetailScreen extends StatelessWidget {
           ),
           _Section(
             title: S.t('sowing'),
-            child: MonthBar(months: crop.sow, color: color),
+            child: MonthBar(months: Zones.sow(crop, zone), color: color),
           ),
           _Section(
             title: S.t('harvest'),
-            child: MonthBar(months: crop.harvest, color: color),
+            child: MonthBar(months: Zones.harvest(crop, zone), color: color),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12, left: 4),
+            child: Text('${S.t('dates_for')}: ${z.name(lang)}',
+                style: theme.textTheme.bodySmall),
           ),
           _Section(title: S.t('how_to'), child: Text(crop.how(lang))),
-          _Section(title: S.t('family'), child: Text(crop.family)),
+          _Section(
+            title: S.t('good_neighbors'),
+            child: _CropChips(crops: friends, lang: lang, zone: zone),
+          ),
+          _Section(
+            title: S.t('bad_neighbors'),
+            child: _CropChips(crops: foes, lang: lang, zone: zone),
+          ),
+          _Section(
+              title: S.t('family'),
+              child: Text(familyName(crop.family, lang))),
           const SizedBox(height: 4),
           Text(S.t('orientative'),
               style: theme.textTheme.bodySmall
                   ?.copyWith(fontStyle: FontStyle.italic)),
         ],
       ),
+    );
+  }
+}
+
+class _CropChips extends StatelessWidget {
+  const _CropChips({required this.crops, required this.lang, required this.zone});
+
+  final List<Crop> crops;
+  final String lang;
+  final String zone;
+
+  @override
+  Widget build(BuildContext context) {
+    if (crops.isEmpty) return Text(S.t('no_data'));
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        for (final c in crops)
+          ActionChip(
+            avatar: Text(c.emoji),
+            label: Text(c.name(lang)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => CropDetailScreen(crop: c, zone: zone))),
+          ),
+      ],
     );
   }
 }
