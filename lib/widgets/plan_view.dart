@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+
+import '../data/crops.dart';
+import '../engine/layout_engine.dart';
+import '../l10n/strings.dart';
+
+/// Dibujo esquemático de la huerta vista desde arriba (norte arriba).
+class PlanView extends StatelessWidget {
+  const PlanView({
+    super.key,
+    required this.dims,
+    required this.result,
+    this.onCropTap,
+  });
+
+  final GardenDims dims;
+  final PlanResult result;
+  final void Function(String cropId)? onCropTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!dims.valid) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(S.t('invalid_dims'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      );
+    }
+    return AspectRatio(
+      aspectRatio: dims.lengthM / dims.widthM,
+      child: LayoutBuilder(builder: (context, c) {
+        final scale = c.maxWidth / dims.lengthM;
+        return GestureDetector(
+          onTapUp: (d) {
+            final id = _cropAt(d.localPosition.dx / scale, d.localPosition.dy / scale);
+            if (id != null) onCropTap?.call(id);
+          },
+          child: CustomPaint(
+            size: Size(c.maxWidth, c.maxHeight),
+            painter: _PlanPainter(dims, result, S.lang),
+          ),
+        );
+      }),
+    );
+  }
+
+  /// Cultivo en el punto (x, y) en metros desde la esquina noroeste.
+  String? _cropAt(double x, double y) {
+    final bedW = dims.bedWidthM;
+    final step = bedW + dims.pathWidthM;
+    final bed = (y / step).floor();
+    if (bed < 0 || bed >= dims.beds) return null;
+    if (y - bed * step > bedW) return null; // pasillo
+    for (final s in result.segments) {
+      if (s.bed == bed && x >= s.startM && x <= s.startM + s.lengthM) {
+        return s.cropId;
+      }
+    }
+    return null;
+  }
+}
+
+class _PlanPainter extends CustomPainter {
+  _PlanPainter(this.dims, this.result, this.lang);
+
+  final GardenDims dims;
+  final PlanResult result;
+  final String lang;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / dims.lengthM;
+    final bedW = dims.bedWidthM;
+    final step = bedW + dims.pathWidthM;
+
+    // Fondo = pasillos.
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFFD7CCC8),
+    );
+
+    final soil = Paint()..color = const Color(0xFF795548);
+    final border = Paint()
+      ..color = const Color(0xFF4E342E)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+
+    for (var b = 0; b < dims.beds; b++) {
+      final r = Rect.fromLTWH(0, b * step * scale, size.width, bedW * scale);
+      canvas.drawRect(r, soil);
+      canvas.drawRect(r, border);
+    }
+
+    for (final s in result.segments) {
+      final crop = cropById(s.cropId);
+      if (crop == null) continue;
+      final top = s.bed * step * scale;
+      final rect = Rect.fromLTWH(
+          s.startM * scale, top, s.lengthM * scale, bedW * scale);
+      final base = Color(crop.color);
+      canvas.drawRect(rect.deflate(0.5), Paint()..color = base.withAlpha(215));
+
+      // Plantas como puntos en una cuadrícula.
+      final int rows = ((bedW * 100) / crop.rowCm).floor().clamp(1, 12).toInt();
+      final int cols = (s.plants / rows).ceil().clamp(1, 400).toInt();
+      final dotR = (crop.plantCm * scale / 100 / 2).clamp(0.8, 6.0).toDouble();
+      final dot = Paint()..color = Colors.white.withAlpha(150);
+      if (dotR >= 1.2 && cols * rows <= 2500) {
+        var n = 0;
+        for (var c = 0; c < cols && n < s.plants; c++) {
+          for (var r = 0; r < rows && n < s.plants; r++, n++) {
+            final cx = rect.left + (c + 0.5) * rect.width / cols;
+            final cy = rect.top + (r + 0.5) * rect.height / rows;
+            canvas.drawCircle(Offset(cx, cy), dotR * 0.6, dot);
+          }
+        }
+      }
+
+      // Etiqueta si cabe.
+      final tp = TextPainter(
+        text: TextSpan(
+          text: crop.name(lang),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            shadows: [Shadow(blurRadius: 2, color: Colors.black87)],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      if (tp.width + 6 < rect.width && tp.height + 2 < rect.height) {
+        tp.paint(canvas,
+            Offset(rect.left + 4, rect.center.dy - tp.height / 2));
+      }
+    }
+
+    // Norte.
+    final north = TextPainter(
+      text: TextSpan(
+        text: '${S.t('north')} ↑',
+        style: const TextStyle(
+            color: Colors.black87, fontSize: 12, fontWeight: FontWeight.bold),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    canvas.drawRect(
+      Rect.fromLTWH(size.width - north.width - 10, 2, north.width + 8,
+          north.height + 2),
+      Paint()..color = Colors.white.withAlpha(200),
+    );
+    north.paint(canvas, Offset(size.width - north.width - 6, 3));
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlanPainter old) =>
+      old.result != result || old.dims != dims || old.lang != lang;
+}
