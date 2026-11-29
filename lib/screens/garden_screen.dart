@@ -134,7 +134,7 @@ class _InfoTab extends StatelessWidget {
                 Row(children: [
                   CircleAvatar(
                     backgroundImage:
-                        hasPhoto ? FileImage(File(photo!)) : null,
+                        hasPhoto ? FileImage(File(photo)) : null,
                     child: hasPhoto
                         ? null
                         : Text((profile?.name ?? '?').substring(0, 1)),
