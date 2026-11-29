@@ -33,7 +33,7 @@ class HomeScreen extends StatelessWidget {
               ),
               child: CircleAvatar(
                 radius: 18,
-                backgroundImage: hasPhoto ? FileImage(File(photo!)) : null,
+                backgroundImage: hasPhoto ? FileImage(File(photo)) : null,
                 child: hasPhoto ? null : Text(initial),
               ),
             ),
